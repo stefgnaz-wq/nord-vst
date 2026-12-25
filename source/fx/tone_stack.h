@@ -23,6 +23,7 @@
 
 #include "fx/amp_tables.h"
 #include "fx/sharc.h"
+#include "cr_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -74,8 +75,8 @@ inline Mid midWords(float counts, float index) {
     hi = std::max(hi, 1);
     const float x0 = float(t::kFreqIndices[hi - 1]), x1 = float(t::kFreqIndices[hi]);
     const float s = (x - x0) / (x1 - x0);
-    const float bf = std::exp(std::log(sharc::f(t::kMidBFreq[hi - 1])) * (1.0f - s) +
-                              std::log(sharc::f(t::kMidBFreq[hi])) * s);
+    const float bf = crm::exp(crm::log(sharc::f(t::kMidBFreq[hi - 1])) * (1.0f - s) +
+                              crm::log(sharc::f(t::kMidBFreq[hi])) * s);
     const float cf = sharc::f(t::kMidCFreq[hi - 1]) + s * (sharc::f(t::kMidCFreq[hi]) - sharc::f(t::kMidCFreq[hi - 1]));
     const float bg = table(t::kMidBGain, counts), cg = table(t::kMidCGain, counts), dg = table(t::kMidDGain, counts);
     const float b0 = table(t::kMidBGain, 0.0f), c0 = table(t::kMidCGain, 0.0f);

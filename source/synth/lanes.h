@@ -24,8 +24,8 @@
 #include <cmath>
 #include <cstdint>
 
-#if !defined(__AVX2__)
-#error "source/synth/lanes.h needs an AVX2 build (/arch:AVX2)"
+#if !defined(__AVX2__) && !defined(__aarch64__)
+#error "source/synth/lanes.h needs an AVX2 build (/arch:AVX2), or arm64 through SIMDe"
 #endif
 
 namespace nordvst::synth {

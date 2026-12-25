@@ -127,6 +127,13 @@ void scanOne(juce::AudioPluginFormatManager& formats, const juce::File& file,
     }
 }
 
+// A file of a bundle found under `root`, at any depth: Windows puts a .vst3 file inside the .vst3 folder.
+bool insideBundle(const juce::File& file, const juce::File& root) {
+    for (auto up = file.getParentDirectory(); up.isAChildOf(root); up = up.getParentDirectory())
+        if (up.hasFileExtension("vst3")) return true;
+    return false;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -158,10 +165,11 @@ int main(int argc, char** argv) {
     juce::Array<juce::File> targets;
     for (const auto& arg : args) {
         const juce::File path(arg);
-        if (asDir || path.isDirectory()) {
+        // a folder of plugins; on macOS a .vst3 is itself a folder (a bundle), and the plugin
+        if (asDir || (path.isDirectory() && !path.hasFileExtension("vst3"))) {
             for (const auto& entry :
-                 juce::RangedDirectoryIterator(path, true, "*.vst3"))
-                targets.add(entry.getFile());
+                 juce::RangedDirectoryIterator(path, true, "*.vst3", juce::File::findFilesAndDirectories))
+                if (!insideBundle(entry.getFile(), path)) targets.add(entry.getFile());
         } else {
             targets.add(path);
         }

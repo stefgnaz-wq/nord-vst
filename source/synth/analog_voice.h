@@ -95,6 +95,7 @@
 #include "synth/w2_sample_filter_lanes.h"
 
 #include "simd.h"
+#include "cr_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -148,7 +149,7 @@ struct CallMods {
         CallMods m = *this;
         m.vibrato = vibratoOctaves;
         m.pitch = lfoOctaves;
-        m.factor = std::exp2(vibratoOctaves + lfoOctaves);
+        m.factor = crm::exp2(vibratoOctaves + lfoOctaves);
         m.factorD = std::exp2(double(vibratoOctaves + lfoOctaves));
         return m;
     }
@@ -587,7 +588,7 @@ struct AnalogVoices {
                 alignas(32) float base[kLanes], l[kLanes];
                 inc.store(base);
                 oscLevel.store(l);
-                inc = FV::from([&](int k) { return live[k] ? base[k] * std::exp2(depth * l[k] / 12.0f) : base[k]; });
+                inc = FV::from([&](int k) { return live[k] ? base[k] * crm::exp2(depth * l[k] / 12.0f) : base[k]; });
             } else {
                 shape = shape + FV(oscEnvWord(o.envSteps, false)) * oscLevel;
             }
@@ -869,7 +870,7 @@ private:
         if (!offsets(m, passes, off, own)) return dt;
         alignas(32) float base[kLanes];
         dt.store(base);
-        return FV::from([&](int k) { return own[k] ? base[k] * std::exp2(off[k]) : base[k] * m.factor; });
+        return FV::from([&](int k) { return own[k] ? base[k] * crm::exp2(off[k]) : base[k] * m.factor; });
     }
 
     // start()'s stages but the oscillator's: the lane live and gated, the filter from rest (with

@@ -35,9 +35,17 @@ elseif(APPLE)
     if(NOT CMAKE_OSX_ARCHITECTURES)
         set(CMAKE_OSX_ARCHITECTURES ${CMAKE_SYSTEM_PROCESSOR})
     endif()
-    add_compile_options("SHELL:-Xarch_x86_64 -mavx2" "SHELL:-Xarch_x86_64 -mfma" -ffp-contract=off)
+    if(CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
+        add_compile_options("SHELL:-Xarch_x86_64 -mavx2" "SHELL:-Xarch_x86_64 -mfma")
+    endif()
+    add_compile_options(-ffp-contract=off)
 else()
     add_compile_options(-mavx2 -mfma -ffp-contract=off)
+endif()
+# StageImport.h finds its morph tables among ns4::kFields at compile time: more steps than clang's
+# default budget.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fconstexpr-steps=100000000>)
 endif()
 
 # The sample reader is deliberately dependency-free: the Sample section reads
@@ -57,7 +65,7 @@ if(APPLE)
         GIT_SHALLOW TRUE
     )
     FetchContent_MakeAvailable(simde)
-    target_include_directories(nordvst_nsmp INTERFACE ${simde_SOURCE_DIR})
+    include_directories(SYSTEM ${simde_SOURCE_DIR})   # every target: some tests do not link nordvst_nsmp
 endif()
 
 # The plugin's version and build commit, for the settings page's ABOUT (tools/build_info.cmake).
@@ -679,58 +687,60 @@ if(NORDVST_BUILD_PLUGIN)
         PRIVATE nordvst_nsmp juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
 
-    # The plugin played for a long time as a host does (v1's criteria 6 to 8): a tool, not a test.
-    juce_add_console_app(nordvst_host_soak PRODUCT_NAME "host-soak")
-    target_sources(nordvst_host_soak PRIVATE
-        source/plugin/PluginProcessor.cpp
-        source/plugin/PluginEditor.cpp
-        tools/host_soak.cpp
-    )
-    target_compile_definitions(nordvst_host_soak PUBLIC
-        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1
-        JucePlugin_Name="Nord VST")
-    target_link_libraries(nordvst_host_soak
-        PRIVATE nordvst_nsmp juce::juce_audio_utils
-        PUBLIC juce::juce_recommended_config_flags)
-    # the names of a crash's stack, the code left as optimised as the plugin's
-    target_compile_options(nordvst_host_soak PRIVATE /Zi)
-    target_link_options(nordvst_host_soak PRIVATE /DEBUG /OPT:REF /OPT:ICF)
+    if(WIN32)   # these three read the process through Win32
+        # The plugin played for a long time as a host does (v1's criteria 6 to 8): a tool, not a test.
+        juce_add_console_app(nordvst_host_soak PRODUCT_NAME "host-soak")
+        target_sources(nordvst_host_soak PRIVATE
+            source/plugin/PluginProcessor.cpp
+            source/plugin/PluginEditor.cpp
+            tools/host_soak.cpp
+        )
+        target_compile_definitions(nordvst_host_soak PUBLIC
+            JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1
+            JucePlugin_Name="Nord VST")
+        target_link_libraries(nordvst_host_soak
+            PRIVATE nordvst_nsmp juce::juce_audio_utils
+            PUBLIC juce::juce_recommended_config_flags)
+        # the names of a crash's stack, the code left as optimised as the plugin's
+        target_compile_options(nordvst_host_soak PRIVATE /Zi)
+        target_link_options(nordvst_host_soak PRIVATE /DEBUG /OPT:REF /OPT:ICF)
 
-    # How long a player waits (v1's criterion 2): a tool, not a test.
-    juce_add_console_app(nordvst_wait_bench PRODUCT_NAME "wait-bench")
-    target_sources(nordvst_wait_bench PRIVATE
-        source/plugin/PluginProcessor.cpp
-        source/plugin/PluginEditor.cpp
-        tools/wait_bench.cpp
-    )
-    target_compile_definitions(nordvst_wait_bench PUBLIC
-        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1
-        JUCE_PLUGINHOST_VST3=1 JucePlugin_Name="Nord VST")
-    target_link_libraries(nordvst_wait_bench
-        PRIVATE nordvst_nsmp juce::juce_audio_utils dbghelp psapi winmm
-        PUBLIC juce::juce_recommended_config_flags)
-    if(NORDVST_RACK_FILES)   # the images decoded from memory, as in the plugin
-        target_link_libraries(nordvst_wait_bench PRIVATE nordvst_rack_assets)
-        target_compile_definitions(nordvst_wait_bench PRIVATE NORDVST_RACK_EMBEDDED=1)
+        # How long a player waits (v1's criterion 2): a tool, not a test.
+        juce_add_console_app(nordvst_wait_bench PRODUCT_NAME "wait-bench")
+        target_sources(nordvst_wait_bench PRIVATE
+            source/plugin/PluginProcessor.cpp
+            source/plugin/PluginEditor.cpp
+            tools/wait_bench.cpp
+        )
+        target_compile_definitions(nordvst_wait_bench PUBLIC
+            JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1
+            JUCE_PLUGINHOST_VST3=1 JucePlugin_Name="Nord VST")
+        target_link_libraries(nordvst_wait_bench
+            PRIVATE nordvst_nsmp juce::juce_audio_utils dbghelp psapi winmm
+            PUBLIC juce::juce_recommended_config_flags)
+        if(NORDVST_RACK_FILES)   # the images decoded from memory, as in the plugin
+            target_link_libraries(nordvst_wait_bench PRIVATE nordvst_rack_assets)
+            target_compile_definitions(nordvst_wait_bench PRIVATE NORDVST_RACK_EMBEDDED=1)
+        endif()
+        target_compile_options(nordvst_wait_bench PRIVATE /Zi)
+        target_link_options(nordvst_wait_bench PRIVATE /DEBUG /OPT:REF /OPT:ICF)
+
+        # What each program costs to play (v1's criterion 6): a tool, not a test.
+        juce_add_console_app(nordvst_cpu_bench PRODUCT_NAME "cpu-bench")
+        target_sources(nordvst_cpu_bench PRIVATE
+            source/plugin/PluginProcessor.cpp
+            source/plugin/PluginEditor.cpp
+            tools/cpu_bench.cpp
+        )
+        target_compile_definitions(nordvst_cpu_bench PUBLIC
+            JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1
+            JucePlugin_Name="Nord VST")
+        target_link_libraries(nordvst_cpu_bench
+            PRIVATE nordvst_nsmp juce::juce_audio_utils dbghelp winmm
+            PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)   # as the plugin is
+        target_compile_options(nordvst_cpu_bench PRIVATE /Zi)
+        target_link_options(nordvst_cpu_bench PRIVATE /DEBUG /OPT:REF /OPT:ICF)
     endif()
-    target_compile_options(nordvst_wait_bench PRIVATE /Zi)
-    target_link_options(nordvst_wait_bench PRIVATE /DEBUG /OPT:REF /OPT:ICF)
-
-    # What each program costs to play (v1's criterion 6): a tool, not a test.
-    juce_add_console_app(nordvst_cpu_bench PRODUCT_NAME "cpu-bench")
-    target_sources(nordvst_cpu_bench PRIVATE
-        source/plugin/PluginProcessor.cpp
-        source/plugin/PluginEditor.cpp
-        tools/cpu_bench.cpp
-    )
-    target_compile_definitions(nordvst_cpu_bench PUBLIC
-        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1
-        JucePlugin_Name="Nord VST")
-    target_link_libraries(nordvst_cpu_bench
-        PRIVATE nordvst_nsmp juce::juce_audio_utils dbghelp winmm
-        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)   # as the plugin is
-    target_compile_options(nordvst_cpu_bench PRIVATE /Zi)
-    target_link_options(nordvst_cpu_bench PRIVATE /DEBUG /OPT:REF /OPT:ICF)
 
     # Every factory program, piano and sample played key by key (v1's criterion 4): a tool, not a test.
     juce_add_console_app(nordvst_program_sweep PRODUCT_NAME "program-sweep")
@@ -902,7 +912,11 @@ if(NORDVST_BUILD_PLUGIN)
         PRIVATE nordvst_nsmp juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
     # main has some twenty windows on its frame: the default 1 MB stack ran out
-    target_link_options(editor_steps_test PRIVATE /STACK:8388608)
+    if(MSVC)
+        target_link_options(editor_steps_test PRIVATE /STACK:8388608)
+    elseif(APPLE)
+        target_link_options(editor_steps_test PRIVATE -Wl,-stack_size,0x800000)
+    endif()
     add_test(NAME editor_steps COMMAND editor_steps_test)
 
     # The browser window (patch-nav ticket 05): the programs' bank grid, its names fitting their
@@ -1116,19 +1130,21 @@ if(NORDVST_BUILD_PLUGIN)
         PRIVATE nordvst_nsmp juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
 
-    # RAM of the section and the plugin, measured (tools/memory_report.cpp): a tool, not a test.
-    juce_add_console_app(memory_report PRODUCT_NAME "memory-report")
-    target_sources(memory_report PRIVATE
-        source/plugin/PluginProcessor.cpp
-        source/plugin/PluginEditor.cpp
-        tools/memory_report.cpp
-    )
-    target_compile_definitions(memory_report PUBLIC
-        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
-        JucePlugin_Name="Nord VST")
-    target_link_libraries(memory_report
-        PRIVATE nordvst_nsmp juce::juce_audio_utils psapi
-        PUBLIC juce::juce_recommended_config_flags)
+    if(WIN32)   # reads the process through Win32
+        # RAM of the section and the plugin, measured (tools/memory_report.cpp): a tool, not a test.
+        juce_add_console_app(memory_report PRODUCT_NAME "memory-report")
+        target_sources(memory_report PRIVATE
+            source/plugin/PluginProcessor.cpp
+            source/plugin/PluginEditor.cpp
+            tools/memory_report.cpp
+        )
+        target_compile_definitions(memory_report PUBLIC
+            JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+            JucePlugin_Name="Nord VST")
+        target_link_libraries(memory_report
+            PRIVATE nordvst_nsmp juce::juce_audio_utils psapi
+            PUBLIC juce::juce_recommended_config_flags)
+    endif()
 endif()
 
 # --- the panel, drawn headless ----------------------------------------------

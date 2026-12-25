@@ -422,8 +422,8 @@ void testKnobLaws() {
 
 // nd-matrix-1's law before the guard of lp24.h cutoffR: tan past fc = F.
 float unguardedR(float index) {
-    const float hz = 13.75f * std::exp2(index / 12.0f);
-    return std::fmin(std::tan(3.14159265f * hz / sy::kStageRateHz), 1.99f);
+    const float hz = 13.75f * nordvst::crm::exp2(index / 12.0f);
+    return std::fmin(nordvst::crm::tan(3.14159265f * hz / sy::kStageRateHz), 1.99f);
 }
 
 void testOracle() {

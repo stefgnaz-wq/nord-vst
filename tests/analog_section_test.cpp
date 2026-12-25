@@ -299,10 +299,10 @@ std::vector<float> byHand(const s::AnalogSection::Settings& set, const std::vect
         for (Voice& v : voices) {
             float b[4];
             const float oscLevel = v.oscEnv.pass(true) * (set.osc.envVelocity ? s::velocityFactor(key, true) : 1.0f);
-            float dt = offset == 0.0f ? v.dt : v.dt * std::exp2(offset), shape = set.osc.shape;
+            float dt = offset == 0.0f ? v.dt : v.dt * nordvst::crm::exp2(offset), shape = set.osc.shape;
             if (fault != Fault::noOscEnv && set.osc.envSteps != 0.0f) {
                 if (set.osc.envToPitch)
-                    dt = dt * std::exp2(s::oscEnvPitchSemitones(set.osc.envSteps, oscLevel) / 12.0f);
+                    dt = dt * nordvst::crm::exp2(s::oscEnvPitchSemitones(set.osc.envSteps, oscLevel) / 12.0f);
                 else
                     shape = shape + s::oscEnvWord(set.osc.envSteps, false) * oscLevel;
             }
@@ -1434,7 +1434,7 @@ int glideOff(int knob, bool still) {
         if (!still) g = g > perPass ? g - perPass : 0.0f;
         const float dt = s::AnalogVoices::noteDt(60, rate);
         float b[4];
-        osc.process(b, g == 0.0f ? dt : dt * std::exp2(g), kShape);
+        osc.process(b, g == 0.0f ? dt : dt * nordvst::crm::exp2(g), kShape);
         for (float& x : b) x = x * s::selectedLevel(subOsc0());
         const auto co = s::FilterCoefs::make(s::stageR(f.res.type, f.baseIndex + s::kbdTrackSemitones(0, 60)), f.res);
         filter.process(b, co);

@@ -65,6 +65,7 @@
 
 #include "fx/delay_table.h"
 #include "fx/sharc.h"
+#include "cr_math.h"
 
 #include <algorithm>
 #include <array>
@@ -290,8 +291,8 @@ private:
             }
         }
         if (analog_) {
-            rep[0] = std::tanh(rep[0] * 1.15f);
-            rep[1] = std::tanh(rep[1] * 1.15f);
+            rep[0] = crm::tanh(rep[0] * 1.15f);
+            rep[1] = crm::tanh(rep[1] * 1.15f);
         }
 
         if (pingPong_) {
@@ -326,7 +327,7 @@ private:
             phase_ = wrap(phase_ + kTau * rate * invFs_, kTau);
             const float ph = phase_;
             const auto tap = [&](const std::array<float, kFxLen>& buf, float p) {
-                const float d = (base + depth * std::sin(p)) * 0.001f * fs_;
+                const float d = (base + depth * crm::sin(p)) * 0.001f * fs_;
                 return readRing(buf.data(), kFxLen, w, d);
             };
             if (effect_ == kChorus) {

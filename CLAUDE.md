@@ -90,6 +90,27 @@ NW1, ce qui reste vrai : le codec piano est un autre codec.
   `cmake --build build-tests --config Release --parallel`, puis
   `ctest --test-dir build-tests -C Release --output-on-failure`. Générateur
   multi-config : `--config` et `-C Release` sont obligatoires.
+- **macOS (Apple Silicon)** : `cmake -S . -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=Release
+  -DNORDVST_BUILD_PLUGIN=OFF`, `cmake --build build-tests`, `ctest --test-dir build-tests`.
+  Plugin : `-B build-plugin` sans l'option, cibles `NordVST_VST3`, `NordVST_AU`,
+  `NordVST_Standalone`. Les intrinsics AVX2 passent par SIMDe (`source/simd.h`,
+  seul point d'inclusion des intrinsics) ; le shim y remplace ce que SIMDe ne traduit
+  pas au mot près : FMA fusionnées, conversions float→int hors plage (`0x80000000`),
+  `min` / `max` (second opérande sur un NaN et entre deux zéros), arrondi au plus proche
+  d'un double (moitiés vers le pair), MXCSR FTZ/DAZ sur FPCR.FZ. Les fonctions `float` de la libm passent par
+  `source/cr_math.h` (double puis un arrondi) : le `sinf`/`exp2f`/`tanf` d'Apple
+  diffère de l'UCRT. Restent hors d'atteinte : `fx_mod1`, `fx_mod2`, `fx_delay`, dont
+  les goldens encodent le `sinf` UCRT des signaux de test et le `tanhf` UCRT du delay
+  ANALOG (écarts d'un ulp).
+  Le plugin installé ne remonte jamais jusqu'au dépôt (8 niveaux depuis
+  `~/Library/Audio/Plug-Ins/…`) : il lit `~/Documents/Nord VST/Pianos` et `/Samples`,
+  à lier vers `content/piano` et `content/samples`. Les banques d'usine publiques de Nord
+  (Stage 4 Rev H, Electro 6 RevE : pianos, samples, programmes) suffisent pour le son,
+  `npno_golden`, `nsmp_golden` et `nsmp_player` ; elles n'ont que la taille « Lrg » des
+  pianos, donc les tests qui nomment « Med »/« XL » restent rouges. Les images
+  d'OS n'ont pas de source publique. `content/rack/` (panneau de l'éditeur) non plus : sans les
+  pièces Blender, `tools/draw_rack.swift` en dessine un de remplacement depuis `RackLayout.h`
+  (commande en tête du fichier), à lancer avant `cmake`, qui l'embarque dans le plugin.
 - Master n'avance que sur gate vert : skill `gate` (~45 min à froid, en tâche
   de fond). Un seul gate à la fois sur le worktree partagé : se coordonner
   avant de lancer.

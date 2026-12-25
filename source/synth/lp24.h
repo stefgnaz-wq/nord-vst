@@ -37,6 +37,7 @@
 #include "fx/sharc.h"
 #include "synth/lanes.h"
 #include "synth/lp24_tables.h"
+#include "cr_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -49,9 +50,9 @@ inline constexpr float kStageRateHz = float(2.0 * fx::sharc::kFirmwareRateHz);
 
 // fw_cutoff_env.rs fw_stage_r_of_knob (non-ladder): R of a cutoff index in semitones.
 inline float cutoffR(float index) {
-    const float hz = 13.75f * std::exp2(index / 12.0f);
+    const float hz = 13.75f * crm::exp2(index / 12.0f);
     if (!(hz < 0.5f * kStageRateHz)) return 1.99f;
-    return std::fmin(std::tan(3.14159265f * hz / kStageRateHz), 1.99f);
+    return std::fmin(crm::tan(3.14159265f * hz / kStageRateHz), 1.99f);
 }
 
 // fw_filter_law.rs resonance_position: table position 0 .. 127.999 of a panel resonance 0..1.
